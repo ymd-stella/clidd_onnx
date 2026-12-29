@@ -7,7 +7,7 @@ End-to-end ONNX models and FBoW vocabularies for [CLIDD](https://github.com/HITC
 | Variant | File | Precision | Params | Size | Recommended Use | SHA-256 |
 | :--- | :--- | :-: | :-: | :-: | :--- | :--- |
 | **`L64`** (Default) | `model/clidd_l64_fp16.onnx` | FP16 backbone + FP32 head | 0.347M | 1.1 MB | **GPU (CUDA / TensorRT)**, best accuracy & robustness | `6d7a590f85d71ccd0bfe3778d10124dd4ff4bb2a6d9914997375a9d3baaf69f4` |
-| **`S64`** (Lightweight) | `model/clidd_s64_fp32.onnx` | FP32 | 0.100M | 414 KB | **CPU / low-power edge devices** (~1.6-1.8x faster on CPU) | `fb44bae432dbdb786e6bbcc5137a8cdd8c19ecd4f13e27a62cd68de6ed4a22f3` |
+| **`S64`** (Lightweight) | `model/clidd_s64_fp32.onnx` | FP32 | 0.100M | 414 KB | **CPU / low-power edge devices** (~1.6-1.8x faster than `L64` on CPU) | `fb44bae432dbdb786e6bbcc5137a8cdd8c19ecd4f13e27a62cd68de6ed4a22f3` |
 
 ### Model I/O Specification (opset 17, single self-contained ONNX)
 
@@ -17,7 +17,7 @@ Each model integrates the backbone, 5x5 NMS, mask filtering, 8x8 cell max-reduct
   - `image`: `uint8 [1, H, W, 3]` (RGB; `H` and `W` must be multiples of 32)
   - `mask`: `uint8 [1, H, W]` (non-zero = valid, 0 = masked out)
   - `top_k`: `int64 [1]` (maximum number of keypoints, `<= (H / 8) * (W / 8)`)
-  - `score_thresh`: `float32 [1]` (score threshold, default `-5.0`)
+  - `score_thresh`: `float32 [1]` (minimum keypoint score; unnormalized real value that can be negative, higher = stricter, upstream CLIDD default `-5.0`)
 - **Outputs**:
   - `keypoints`: `float32 [1, K, 2]` (`(x, y)` coordinates in resized image space)
   - `scores`: `float32 [1, K]` (sorted descending; padded entries have score `-1e4`)
