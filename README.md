@@ -61,12 +61,50 @@ python3 script/export_clidd_onnx.py --clidd-dir /path/to/CLIDD --model S64 --fp3
 
 ## Pre-built FBoW Vocabularies
 
-Pre-built FBoW vocabularies (`k=10, L=6`) generated exclusively from EuRoC MAV dataset images are available in GitHub Releases (`v1.0.0`). Use the vocabulary matching your chosen model variant:
+Pre-built FBoW vocabularies (`k=10, L=6`) are available in GitHub Releases. Use the vocabulary matching your chosen model variant:
+
+### `v1.1.0` (Recommended)
+
+Built with **IDF leaf weights** (`log(N / df)`) and **L2-normalized float cluster centers** (`--normalize-float`) on 18,000 curated **CC BY 4.0** images (73.1% outdoor / 26.9% indoor):
+
+| Variant | Vocabulary File | Size | Descriptors | Leaf Fill | IDF Weights | SHA-256 | Download |
+| :--- | :--- | :-: | :-: | :-: | :-: | :--- | :--- |
+| **`L64`** | `clidd_l64.fbow` | 284 MB | 22.8M | 99.45% | `0.00..9.80` | `694977e6462309fac075a7251805877b95542d8912dd8dcdb87316c87acbfd6c` | [v1.1.0/clidd_l64.fbow](https://github.com/ymd-stella/clidd_onnx/releases/download/v1.1.0/clidd_l64.fbow) |
+| **`S64`** | `clidd_s64.fbow` | 283 MB | 22.5M | 99.16% | `0.00..9.80` | `e26aca53919efdb129b4a1111b8a327d7b5bd90cd17cb0382b6e264c4e995a39` | [v1.1.0/clidd_s64.fbow](https://github.com/ymd-stella/clidd_onnx/releases/download/v1.1.0/clidd_s64.fbow) |
+
+### `v1.0.0` (Legacy, EuRoC MAV only)
+
+Generated exclusively from EuRoC MAV indoor grayscale images without IDF leaf weights (all leaf weights `1.0`).
 
 | Variant | Vocabulary File | Size | SHA-256 | Download |
 | :--- | :--- | :-: | :--- | :--- |
 | **`L64`** | `clidd_l64.fbow` | 253 MB | `6cb83d47649ec5d471f3c5fb373e8be0af595376a8b9aa02c646585ae9a941e3` | [v1.0.0/clidd_l64.fbow](https://github.com/ymd-stella/clidd_onnx/releases/download/v1.0.0/clidd_l64.fbow) |
 | **`S64`** | `clidd_s64.fbow` | 253 MB | `f38a20c513290ac1f54ac1f4251f1a8a22135f125fde28dee39e8c0fb6d320fa` | [v1.0.0/clidd_s64.fbow](https://github.com/ymd-stella/clidd_onnx/releases/download/v1.0.0/clidd_s64.fbow) |
+
+### Reproducing FBoW Vocabularies (`v1.1.0`)
+
+Requires [stella-cv/FBoW](https://github.com/stella-cv/FBoW) built with IDF leaf weights and `--normalize-float` support (merged in `master`).
+
+```shell
+# 1. Download and curate the 18,000 CC BY 4.0 images (~8.6 GB on disk)
+python3 script/prepare_fbow_dataset.py --output-dir ./fbow_v1_1_data
+
+# 2. Extract CLIDD L64 descriptors (streaming binary dump, ~5.5 GB)
+python3 script/fbow_dump_features.py clidd ./fbow_v1_1_data/clidd_l64_features.bin \
+    --image-list ./fbow_v1_1_data/image_list.txt \
+    --onnx model/clidd_l64_fp16.onnx
+
+# 3. Create the vocabulary with IDF leaf weights (enabled by default) and float center L2 normalization
+fbow_create_vocabulary ./fbow_v1_1_data/clidd_l64_features.bin ./fbow_v1_1_data/clidd_l64.fbow \
+    -k 10 -l 6 -t 12 --max-iters 10 --normalize-float -v
+
+# For S64, repeat steps 2-3 with --onnx model/clidd_s64_fp32.onnx:
+python3 script/fbow_dump_features.py clidd ./fbow_v1_1_data/clidd_s64_features.bin \
+    --image-list ./fbow_v1_1_data/image_list.txt \
+    --onnx model/clidd_s64_fp32.onnx
+fbow_create_vocabulary ./fbow_v1_1_data/clidd_s64_features.bin ./fbow_v1_1_data/clidd_s64.fbow \
+    -k 10 -l 6 -t 12 --max-iters 10 --normalize-float -v
+```
 
 ## License
 
@@ -76,7 +114,11 @@ This project is licensed under the [MIT License](LICENSE).
 
 - The ONNX models provided in this repository are converted from the original PyTorch architecture and pretrained weights (`L64.pth` / `S64.pth`, release `v1.0`) of [HITCSC/CLIDD](https://github.com/HITCSC/CLIDD), which is licensed under the MIT License (`Copyright (c) 2024 HITCSC-Robotics`).
 - **Training Data Notice (Upstream Pretrained Weights):** According to the CLIDD paper ([arXiv:2601.09230](https://arxiv.org/abs/2601.09230), Section 4.3), the upstream pretrained weights were trained with MegaDepth (CC BY 4.0) alongside sampled subsets of ScanNet (non-commercial research and educational Terms of Use) and Revisitop1m (YFCC100M / Flickr Creative Commons), using ALIKED-N32 (BSD-3-Clause) as teacher. Depending on your intended use (especially commercial deployment), please review the upstream dataset terms of use in addition to the MIT License.
-- **FBoW Vocabulary Attribution:** `clidd_l64.fbow` and `clidd_s64.fbow` were built with [stella-cv/FBoW](https://github.com/stella-cv/FBoW) (MIT License) using images from the [EuRoC MAV Dataset](https://projects.asl.ethz.ch/datasets/doku.php?id=kmavvisualinertialdatasets) (M. Burri et al., *"The EuRoC Micro Aerial Vehicle Datasets"*, IJRR 2016), licensed under **CC BY 4.0**.
+- **FBoW Vocabulary Attribution (`v1.1.0`):** `v1.1.0/clidd_l64.fbow` and `v1.1.0/clidd_s64.fbow` were built with [stella-cv/FBoW](https://github.com/stella-cv/FBoW) (MIT License) exclusively from the following **CC BY 4.0** datasets (18,000 images total, 73.1% outdoor):
+  - **Boreas** (8,000 images, 4 seasons): K. Burnett et al., *"Boreas: A Multi-Season Autonomous Driving Dataset"*, IJRR 2023 ([boreas.utias.utoronto.ca](https://www.boreas.utias.utoronto.ca/), **CC BY 4.0**).
+  - **TartanAir** (6,000 images: 4,400 outdoor + 1,600 indoor): W. Wang et al., *"TartanAir: A Dataset to Push the Limits of Visual SLAM"*, IROS 2020 ([theairlab.org/tartanair-dataset](https://theairlab.org/tartanair-dataset/), **CC BY 4.0**).
+  - **TUM-VI** (4,000 images: `corridor1`, `room1`, `slides1`): D. Schubert et al., *"The TUM VI Benchmark for Evaluating Visual-Inertial Odometry"*, IROS 2018 ([cvg.cit.tum.de/data/datasets/visual-inertial-dataset](https://cvg.cit.tum.de/data/datasets/visual-inertial-dataset), **CC BY 4.0**).
+- **FBoW Vocabulary Attribution (`v1.0.0` legacy):** `v1.0.0/clidd_l64.fbow` and `v1.0.0/clidd_s64.fbow` were built with [stella-cv/FBoW](https://github.com/stella-cv/FBoW) (MIT License) using images from the [EuRoC MAV Dataset](https://projects.asl.ethz.ch/datasets/doku.php?id=kmavvisualinertialdatasets) (M. Burri et al., *"The EuRoC Micro Aerial Vehicle Datasets"*, IJRR 2016, **CC BY 4.0**).
 
 ## References
 
